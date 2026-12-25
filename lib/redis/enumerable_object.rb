@@ -24,5 +24,19 @@ class Redis
     def as_json(*)
       to_hash
     end
+
+    private
+
+    # Slice by a Ruby Range. Redis includes both ends and counts from the end if
+    # an index is negative, so 0..-1 and 1.. can be passed on as well.
+    def slice_range(indexes)
+      first = indexes.begin || 0
+      last  = indexes.end   || -1
+      if indexes.exclude_end? && indexes.end
+        return [] if last == 0  # nothing comes before the first element
+        last -= 1
+      end
+      range(first, last)
+    end
   end
 end
