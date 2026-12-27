@@ -673,6 +673,61 @@ describe Redis::Lock do
     REDIS_HANDLE.flushall
   end
 
+  it "should release only the current owner's lock" do
+    lock = Redis::Lock.new('test_lock')
+    lock.lock do
+      REDIS_HANDLE.set(lock.key, 'successor', px: 5000)
+    end
+    REDIS_HANDLE.get(lock.key).should == 'successor'
+  end
+
+  it "should not mistake a numeric prefix or live lease for a stale timestamp" do
+    lock = Redis::Lock.new('test_lock', expiration: 15, timeout: 0)
+    ['123abc', '123'].each do |owner|
+      REDIS_HANDLE.set(lock.key, owner, px: 5000)
+      should.raise(Redis::Lock::LockTimeout) { lock.lock { raise "unexpected acquisition" } }
+      REDIS_HANDLE.get(lock.key).should == owner
+    end
+  end
+
+  it "should use distinct tokens and unlock on exceptions" do
+    lock = Redis::Lock.new('test_lock')
+    first = lock.lock { REDIS_HANDLE.get(lock.key) }
+    first.empty?.should.be.false
+    should.raise(ArgumentError) do
+      lock.lock do
+        REDIS_HANDLE.get(lock.key).should.not == first
+        raise ArgumentError
+      end
+    end
+    lock.exists?.should.be.false
+  end
+
+  it "should not enter a lock before its acquisition has executed" do
+    should.raise(ArgumentError) do
+      REDIS_HANDLE.multi do |tx|
+        Redis::Lock.new('test_lock', tx).lock { raise "unexpected acquisition" }
+      end
+    end
+  end
+
+  it "should acquire, contend and release through a Redlock client" do
+    require 'redlock'
+    manager = Redlock::Client.new(["redis://#{REDIS_HOST}:#{REDIS_PORT}/1"])
+    lock = Redis::Lock.new('test_lock', redlock: manager, expiration: 5, timeout: 0)
+    result = lock.lock do
+      manager.locked?(lock.key).should.be.true
+      lock.exists?.should.be.true
+      REDIS_HANDLE.exists?(lock.key).should.be.false
+      should.raise(Redis::Lock::LockTimeout) { lock.lock { raise "unexpected acquisition" } }
+      :done
+    end
+    result.should == :done
+    manager.locked?(lock.key).should.be.false
+    should.raise(ArgumentError) { lock.lock { raise ArgumentError } }
+    manager.locked?(lock.key).should.be.false
+  end
+
   it "should ttl to the expiration" do
     expiry = 15
     lock = Redis::Lock.new(:test_lock, :expiration => expiry)
@@ -681,14 +736,14 @@ describe Redis::Lock do
 
       # The expiration stored in redis should be 15 seconds from when we started
       # or a little more
-      expiration.should.be.close(expiration, 2.0)
+      expiration.should.be.close(expiry, 2.0)
     end
 
     # key should have been cleaned up
     REDIS_HANDLE.get("test_lock").should.be.nil
   end
 
-  it "should set value to 1 when no expiration is set" do
+  it "should default to a one-second lease" do
     lock = Redis::Lock.new(:test_lock)
     lock.lock do
       REDIS_HANDLE.ttl('test_lock').should == 1
