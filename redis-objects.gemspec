@@ -20,7 +20,6 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "redis", '>= 5.0', '< 7'
 
-  # Ignore gemspec warnings on these.  Trying to fix them to versions breaks TravisCI
   spec.add_development_dependency "bundler"
   spec.add_development_dependency "rake"
   spec.add_development_dependency "bacon"

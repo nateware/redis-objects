@@ -804,26 +804,16 @@ describe Redis::Lock do
   end
 
   it "should properly keep the lock across threads" do
-    lock = Redis::Lock.new(:test_lock0)
-
-    t1 = Thread.new do
-      lock.lock do
-        lock.exists?.should.be.true if RUNNING_LOCALLY
-        REDIS_HANDLE.exists?("test_lock0").should.be.true if RUNNING_LOCALLY
-        sleep 1.0  # hang onto the lock across other thread
-      end
+    lock = Redis::Lock.new(:test_lock0, expiration: 15)
+    lock.lock do
+      lock.exists?.should.be.true
+      REDIS_HANDLE.exists?("test_lock0").should.be.true
+      Thread.new do
+        lock.exists?.should.be.true
+        REDIS_HANDLE.exists?("test_lock0").should.be.true
+      end.value
     end
 
-    t2 = Thread.new do
-      # check for the lock from another thread
-      lock.exists?.should.be.true if RUNNING_LOCALLY
-      REDIS_HANDLE.exists?("test_lock0").should.be.true if RUNNING_LOCALLY
-    end
-
-    t1.join
-    t2.join
-
-    # lock value should not be set since the lock was held for more than the expiry
     lock.exists?.should.be.false
     REDIS_HANDLE.exists?("test_lock0").should.be.false
   end

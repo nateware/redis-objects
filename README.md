@@ -1,6 +1,6 @@
 # Redis::Objects - Map Redis types directly to Ruby objects
 
-[![Build Status](https://app.travis-ci.com/nateware/redis-objects.svg?branch=main)](https://travis-ci.com/github/nateware/redis-objects)
+[![Build Status](https://github.com/nateware/redis-objects/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nateware/redis-objects/actions/workflows/ci.yml)
 [![Code Coverage](https://codecov.io/gh/nateware/redis-objects/branch/main/graph/badge.svg)](https://codecov.io/gh/nateware/redis-objects)
 [![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_SM.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=MJF7JU5M7F8VL)
 
