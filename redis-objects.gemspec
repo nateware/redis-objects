@@ -25,6 +25,7 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "rake"
   spec.add_development_dependency "bacon"
   spec.add_development_dependency "connection_pool"
+  spec.add_development_dependency "redlock", "~> 2.0"
 
   # Compatibility testing
   spec.add_development_dependency "redis-namespace"

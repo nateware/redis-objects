@@ -330,7 +330,10 @@ See the section on [Atomic Counters and Locks](#atomicity) for cool uses of atom
 
 ## Locks
 
-A convenience class that wraps the pattern of [using setnx to perform locking](http://redis.io/commands/setnx).
+By default, a lock uses one Redis server. It acquires a lease with
+`SET NX PX` and a unique token. Release uses a Lua script to check ownership
+and delete the key atomically. The Redis account needs permission to run
+`EVAL`.
 
 ```ruby
 @lock = Redis::Lock.new('serialize_stuff', :expiration => 15, :timeout => 0.1)
@@ -339,7 +342,21 @@ A convenience class that wraps the pattern of [using setnx to perform locking](h
 end
 ```
 
-This can be especially useful if you're running batch jobs spread across multiple hosts.
+For [Redlock](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)
+across independent servers, add the [redlock gem](https://github.com/leandromoreira/redlock-rb)
+(version 2.x) to your application and pass a shared client.
+
+```ruby
+require 'redlock'
+manager = Redlock::Client.new(ENV.fetch('LOCK_REDIS_URLS').split(','))
+lock = Redis::Lock.new('jobs:import', redlock: manager, expiration: 15, timeout: 2)
+lock.lock { import_jobs }
+```
+
+All workers for a resource must use the same lock configuration and key.
+The Redlock client receives the key directly, without a Redis namespace.
+Use a distinct key prefix if multiple applications share servers. The
+`redlock:` option also works with the model's `redis_lock` declaration.
 
 ## Values
 
@@ -644,11 +661,12 @@ Team.obtain_lock(:reorder, team_id) do
 end
 ```
 
-Lock expiration. Sometimes you want to make sure your locks are cleaned up should
-the unthinkable happen (server failure). You can set lock expirations to handle
-this. Expired locks are released by the next process to attempt lock. Just
-make sure you expiration value is sufficiently large compared to your expected
-lock time.
+The default lease lasts one second. Set `expiration` in seconds to exceed
+the longest expected job duration. A lease does not renew automatically.
+If it expires, another worker can acquire the lock while the original block
+is still running. Use fencing or conditional writes when stale workers could
+corrupt data. The `timeout` option controls how long acquisition retries
+continue (default five seconds). Zero allows a single attempt.
 
 ```ruby
 class Team < ActiveRecord::Base

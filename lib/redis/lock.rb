@@ -1,3 +1,4 @@
+require 'securerandom'
 require File.dirname(__FILE__) + '/base_object'
 
 class Redis
@@ -15,11 +16,17 @@ class Redis
       super(key, *args)
       @options[:timeout] ||= 5
       @options[:init] = false if @options[:init].nil? # default :init to false
-      redis.setnx(key, @options[:start]) unless @options[:start] == 0 || @options[:init] === false
+      if @options[:init] && @options[:start] != 0 && !@options[:redlock]
+        redis.set(key, @options[:start], nx: true, px: generate_expiration)
+      end
     end
 
     def value
       nil
+    end
+
+    def exists?
+      options[:redlock] ? options[:redlock].locked?(key.to_s) : super
     end
 
     # Get the lock and execute the code block. Any other code that needs the lock
@@ -27,41 +34,25 @@ class Redis
     # that was specified when the lock was defined.
     def lock
       raise ArgumentError, 'Block not given' unless block_given?
-      expiration_ms = generate_expiration
-      expiration_s  = expiration_ms / 1000.0
-      end_time = nil
-      try_until_timeout do
-        end_time = Time.now.to_i + expiration_s
-        # Set a NX record and use the Redis expiration mechanism.
-        # Empty value because the presence of it is enough to lock
-        # `px` only except an Integer in millisecond
-        break if redis.set(key, nil, px: expiration_ms, nx: true)
-
-        # Backward compatibility code
-        # TODO: remove at the next major release for performance
-        unless @options[:expiration].nil?
-          old_expiration = redis.get(key).to_f
-
-          # Check it was not an empty string with `zero?` and
-          # the expiration time is passed.
-          if !old_expiration.zero? && old_expiration < Time.now.to_f
-            expiration_ms = generate_expiration
-            expiration_s  = expiration_ms / 1000.0
-            end_time = Time.now.to_i + expiration_s
-            break if redis.set(key, nil, px: expiration_ms)
-          end
+      manager = options[:redlock]
+      ttl = generate_expiration
+      if manager
+        lease = try_until_timeout { manager.lock(key.to_s, ttl, retry_count: 0) }
+      else
+        if Redis::PipelinedConnection === redis
+          raise ArgumentError, "A lock requires an immediate Redis connection"
         end
+        token = "redis-objects:#{SecureRandom.hex(16)}"
+        try_until_timeout { acquire(token, ttl) }
       end
+
       begin
         yield
       ensure
-        # We need to be careful when cleaning up the lock key.  If we took a really long
-        # time for some reason, and the lock expired, someone else may have it, and
-        # it's not safe for us to remove it.  Check how much time has passed since we
-        # wrote the lock key and only delete it if it hasn't expired (or we're not using
-        # lock expiration)
-        if @options[:expiration].nil? || end_time > Time.now.to_f
-          redis.del(key)
+        if manager
+          manager.unlock(lease)
+        else
+          redis.eval(RELEASE, keys: [key], argv: [token])
         end
       end
     end
@@ -73,15 +64,40 @@ class Redis
 
     private
 
+    # Expiration can transfer ownership while the block is still running.
+    RELEASE = <<~LUA.freeze
+      if redis.call('get', KEYS[1]) == ARGV[1] then
+        return redis.call('del', KEYS[1])
+      end
+      return 0
+    LUA
+
+    # Older versions stored an absolute timestamp without a Redis TTL.
+    # Check and replace it atomically so a competing owner cannot be overwritten.
+    REPLACE_EXPIRED = <<~LUA.freeze
+      local expires = tonumber(redis.call('get', KEYS[1]))
+      if expires and expires > 0 and expires < tonumber(ARGV[1])
+          and redis.call('pttl', KEYS[1]) == -1 then
+        return redis.call('set', KEYS[1], ARGV[2], 'PX', ARGV[3])
+      end
+      return false
+    LUA
+
+    def acquire(token, ttl)
+      return true if redis.set(key, token, px: ttl, nx: true)
+      return false unless options[:expiration]
+      redis.eval(REPLACE_EXPIRED, keys: [key], argv: [Time.now.to_f, token, ttl])
+    end
+
     def try_until_timeout
-      if @options[:timeout] == 0
-        yield
-      else
-        start = Time.now
-        while Time.now - start < @options[:timeout]
-          yield
-          sleep 0.1
-        end
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + options[:timeout].to_f
+      loop do
+        result = yield
+        return result if result
+        remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        break if remaining <= 0
+        sleep [remaining, 0.1].min
+        break if Process.clock_gettime(Process::CLOCK_MONOTONIC) >= deadline
       end
       raise LockTimeout, "Timeout on lock #{key} exceeded #{@options[:timeout]} sec"
     end
