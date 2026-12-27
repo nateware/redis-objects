@@ -135,6 +135,13 @@ describe 'Connection tests' do
     c.decr(1)
   end
 
+  it "reports methods supported by the pooled connection" do
+    pool = ConnectionPool.new { REDIS_HANDLE }
+    proxy = Redis::Objects::ConnectionPoolProxy.new(pool)
+    proxy.respond_to?(:get).should.be.true
+    proxy.respond_to?(:unknown_redis_command).should.be.false
+  end
+
   it "should support local handles with a connection_pool" do
     Redis::Objects.redis = nil
     @redis_handle = ConnectionPool.new { Redis.new(:host => REDIS_HOST, :port => REDIS_PORT) }

@@ -315,6 +315,13 @@ describe Redis::Objects do
     Roster.get_counter(:total_players_online).should == 111
   end
 
+  it "shares a global lock between the model and its instances" do
+    lock = @roster.nasty_global_mutex_lock
+    lock.should.be.identical_to(Roster.nasty_global_mutex_lock)
+    lock.lock { Roster.nasty_global_mutex_lock.exists?.should.be.true }
+    Roster.nasty_global_mutex_lock.exists?.should.be.false
+  end
+
   it "should support class-level manipulation of global objects" do
     Roster.nasty_global_mutex_lock.exists?.should == false
     Roster.nasty_global_mutex_lock do

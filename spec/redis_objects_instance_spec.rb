@@ -10,6 +10,42 @@ describe Redis::Value do
     @value.delete
   end
 
+  it "reports the Redis type before and after writing a value" do
+    @value.type.should == 'none'
+    @value.set('hello')
+    @value.type.should == 'string'
+  end
+
+  it "expires a key immediately for a past absolute deadline" do
+    @value.set('hello')
+    @value.expireat(Time.now.to_i - 60).should.be.true
+    @value.exists?.should.be.false
+  end
+
+  it "moves a value to another database without overwriting an existing key" do
+    destination = Redis.new(host: REDIS_HOST, port: REDIS_PORT, db: 30)
+    @value.set('first')
+    @value.move(30).should.be.true
+    @value.exists?.should.be.false
+    @value.set('second')
+    @value.move(30).should.be.false
+    @value.get.should == 'second'
+    destination.get(@value.key).should == 'first'
+  ensure
+    if destination
+      destination.del(@value.key)
+      destination.close
+    end
+  end
+
+  it "explains how to enable JSON when the serialized hash lacks to_json" do
+    hash = @value.to_hash
+    hash.singleton_class.send(:undef_method, :to_json)
+    @value.define_singleton_method(:to_hash) { hash }
+    error = should.raise(NoMethodError) { @value.to_json }
+    error.message.should.include("Require 'json'")
+  end
+
   it "should marshal default value" do
     @value = Redis::Value.new('spec/value', :default => {:json => 'data'}, :marshal => true)
     @value.value.should == {:json => 'data'}
@@ -671,6 +707,15 @@ end
 describe Redis::Lock do
   before do
     REDIS_HANDLE.flushall
+  end
+
+  it "initializes a lock with a TTL without replacing an existing owner" do
+    lock = Redis::Lock.new('test_lock', init: true, start: 'owner', expiration: 30)
+    REDIS_HANDLE.get(lock.key).should == 'owner'
+    (1..30).should.include(lock.ttl)
+    Redis::Lock.new(lock.key, init: true, start: 'other', expiration: 60)
+    REDIS_HANDLE.get(lock.key).should == 'owner'
+    (1..30).should.include(lock.ttl)
   end
 
   it "should release only the current owner's lock" do

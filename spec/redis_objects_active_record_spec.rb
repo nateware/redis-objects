@@ -99,6 +99,12 @@ begin
       CreateBlogs.down
     end
 
+    it "delegates decrement to ActiveRecord for a non-Redis column" do
+      post = Post.new(:blog_id => 7)
+      post.decrement(:blog_id, 2).should.be.identical_to(post)
+      post.blog_id.should == 5
+    end
+
     it "exercises ActiveRecord in more detail" do
       @ar = Post.new
       should.raise(Redis::Objects::NilObjectId){ @ar.total }

@@ -323,6 +323,30 @@ describe 'Redis key prefix naming compatibility' do
     captured_output.should =~ /Warning:/i
   end
 
+  it 'rejects migration when modern naming is already enabled' do
+    previous = Redis::Objects.prefix_style
+    Redis::Objects.prefix_style = :modern
+    model = Class.new { include Redis::Objects }
+    error = should.raise(RuntimeError) { model.migrate_redis_legacy_keys }
+    error.message.should.include('already configured to use modern key prefixes')
+  ensure
+    Redis::Objects.prefix_style = previous
+  end
+
+  it 'warns and skips migration for identical prefixes' do
+    previous = Redis::Objects.prefix_style
+    Redis::Objects.prefix_style = :legacy
+    class UnchangedPrefix
+      include Redis::Objects
+    end
+    output = capture_stderr do
+      UnchangedPrefix.migrate_redis_legacy_keys.should.be.nil
+    end
+    output.should.include('Legacy and modern redis_prefix are the same (unchanged_prefix)')
+  ensure
+    Redis::Objects.prefix_style = previous
+  end
+
   it 'supports a method to migrate legacy key names' do
 
     module Nested
@@ -392,7 +416,10 @@ describe 'Redis key prefix naming compatibility' do
     obj.global_sorted_set[:key] = 2.2
 
     # Run the upgrade
-    Nested::UpgradeTest.migrate_redis_legacy_keys(1000)
+    output = capture_stderr do
+      Nested::UpgradeTest.migrate_redis_legacy_keys(1000, true)
+    end
+    output.should.include("Rename 'upgrade_test:1:redis_value', 'nested__upgrade_test:1:redis_value'")
 
     # Re-Create the class using modern prefix
     Nested.send(:remove_const, :UpgradeTest)

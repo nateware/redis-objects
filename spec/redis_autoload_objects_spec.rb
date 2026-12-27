@@ -3,10 +3,15 @@ require File.expand_path(File.dirname(__FILE__) + '/spec_helper')
 
 # tests whether autoload functionality works correctly; had issues previously
 
-require 'redis/objects'
+require 'redis-objects'
+require 'redis/objects/version'
 Redis::Objects.redis = REDIS_HANDLE
 
 describe 'Redis::Objects' do
+  it "exposes a valid gem version" do
+    Gem::Version.correct?(Redis::Objects::VERSION).should.be.true
+  end
+
   it "should autoload everything" do
     defined?(::Redis::Counter).should == "constant"
     x = Redis::Counter.new('x')
