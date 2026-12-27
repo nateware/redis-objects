@@ -80,7 +80,7 @@ class Redis
     # a range of values using Redis: LRANGE.
     def [](index, length=nil)
       if index.is_a? Range
-        range(index.first, index.max)
+        slice_range(index)
       elsif length
         case length <=> 0
         when 1  then range(index, index + length - 1)

@@ -255,6 +255,12 @@ describe Redis::List do
       @list.slice(1, 3).should == a.slice(1, 3)
       @list[0, 0].should == []
       @list[0, -1].should == a[0, -1]
+      # negative, empty and open ranges
+      [0..-1, 1..-1, 0...-1, -3..-2, 2...2, 0...0, Range.new(1, nil), Range.new(1, nil, true)].each do |range|
+        @list[range].should == a[range]
+      end
+      # Beginless ranges were introduced in Ruby 2.7.
+      @list[Range.new(nil, 2)].should == a[0..2] if RUBY_VERSION >= "2.7"
       @list.length.should == 7
       @list.should == a
       @list.get.should == a
@@ -1355,6 +1361,9 @@ describe Redis::SortedSet do
     @set[0,-1].should == a[0,-1]
     @set[0..2].should == a[0..2]
     @set[0...2].should == a[0...2]
+    @set[0..-1].should == a[0..-1]
+    @set[1...-1].should == a[1...-1]
+    @set[0...0].should == []
     @set.slice(0..2).should == a.slice(0..2)
     @set[0, 2].should == a[0,2]
     @set.slice(0, 2).should == a.slice(0, 2)
