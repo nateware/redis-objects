@@ -7,15 +7,24 @@ class Redis
   #
   class Value < BaseObject
     def value=(val)
-      allow_expiration do
-        if val.nil?
-          delete
-        else
-          redis.set key, marshal(val)
-        end
+      return delete if val.nil?
+
+      unless options[:expiration].nil?
+        seconds = Integer(options[:expiration])
+        # EXPIRE accepts nonpositive TTLs as immediate deletion, SETEX does not.
+        return delete if seconds <= 0
+        return setex(seconds, val)
       end
+
+      allow_expiration { redis.set(key, marshal(val)) }
     end
     alias_method :set, :value=
+
+    # Atomically replace the value and its TTL, overriding any default expiration.
+    def setex(seconds, val)
+      return delete if val.nil?
+      redis.setex(key, seconds, marshal(val))
+    end
 
     def value
       value = unmarshal(redis.get(key))

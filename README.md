@@ -661,6 +661,17 @@ such, atomic counters are strongly preferred.
 
 ### Expiration
 
+For a single write, `Redis::Value#setex(seconds, value)` sets the value and
+its lifetime in one Redis command. It uses the configured serializer and
+compression and overrides the default expiration for that write. Assigning
+`nil` deletes the key.
+
+```ruby
+status = Redis::Value.new('job:status', expiration: 60)
+status.set('running')       # SETEX with the default 60 seconds
+status.setex(300, 'done')   # SETEX with a five-minute lifetime
+```
+
 Use :expiration and :expireat options to set default expiration.
 
 ```ruby
