@@ -138,6 +138,33 @@ describe Redis::Value do
     @value.nil?.should == true
   end
 
+  it "should set a serialized value and its TTL in a single queued command" do
+    replies = REDIS_HANDLE.multi do |tx|
+      value = Redis::Value.new('spec/value', tx, :expiration => 60, :marshal => true, :compress => true)
+      value.setex(30, [1, 2])
+      value.ttl
+    end
+    replies.should == ['OK', 30]
+    Redis::Value.new('spec/value', :marshal => true, :compress => true).get.should == [1, 2]
+  end
+
+  it "should use one command for default relative expiration and delete on nil" do
+    replies = REDIS_HANDLE.multi do |tx|
+      value = Redis::Value.new('spec/value', tx, :expiration => 60)
+      value.set('first')
+      value.ttl
+      value.set(nil)
+    end
+    replies.should == ['OK', 60, 1]
+    @value.exists?.should.be.false
+  end
+
+  it "should expire immediately for a nonpositive default TTL" do
+    @value.set('old')
+    Redis::Value.new('spec/value', :expiration => 0).set('new')
+    @value.exists?.should.be.false
+  end
+
   describe "with expiration" do
     [:value=, :set].each do |meth|
       it "#{meth} should set time to live in seconds when expiration option assigned" do
