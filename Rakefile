@@ -7,10 +7,12 @@ end
 task :default => :test
 task :spec => :test
 
-desc "show changelog"
+desc "Show commits since the latest stable release on this branch"
 task :changelog do
-  latest = `git tag |tail -1`.chomp
-  sh "git log --pretty=format:'* %s %b [%an]' #{latest}..HEAD"
+  tags = `git tag --merged HEAD --sort=-version:refname`
+  abort "Could not list Git tags" unless $?.success?
+  latest = tags.lines.map(&:chomp).find { |tag| tag.match?(/\Av\d+\.\d+\.\d+\z/) }
+  sh "git", "log", "--pretty=format:* %s %b [%an]", latest ? "#{latest}..HEAD" : "HEAD"
 end
 
 require_relative "tasks/github_release"
