@@ -1,5 +1,21 @@
 = Changelog for Redis::Objects
 
+== 2.1.0 (27 Dec 2026)
+
+* Support redis-rb 6 while retaining compatibility with redis-rb 5. [Friso Modderman, #279]
+
+* Add Redis::Value#setex(seconds, value). Writes with a positive :expiration now set the value and its TTL in one command. [#205]
+
+* Support counter and hash increments and sorted set range reads in transactions and pipelines. Pass the connection yielded by multi or pipelined to the object. [#159, #162, #273]
+
+* Support negative, open-ended and empty ranges in Redis::List and Redis::SortedSet. [Vikash Agarwal, #280]
+
+* Inherit lock options from the parent model. [Shih-Ying Allen Chen, #203, #262]
+
+* Check lock ownership before releasing a lease. Single-server locks now require Redis EVAL permission. For multi-server locking, pass a Redlock::Client as :redlock and add the redlock 2.x gem to your application. [#237]
+
+* Clarify when :expireat is evaluated and improve README examples. [Ibrahim Awwal, Szabolcs Pasztor, #264, #270]
+
 == 2.0.0 (13 Jan 2026)
 
 Happy New Year! Finally releasing 2.0.0
