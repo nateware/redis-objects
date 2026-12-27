@@ -740,6 +740,22 @@ If needed the redis key for a specific attribute of a class can be obtained by:
 or for globals
 `MyClass.redis_field_key(attr_name)`
 
+## Publishing a release
+
+1. Bump the version in `lib/redis/objects/version.rb` and add a matching
+   `== 2.2.0 (date)` section to `CHANGELOG.rdoc`. Preview it with
+   `bundle exec rake release:notes` and commit the changes.
+2. Configure RubyGems credentials and sign in to the [GitHub CLI](https://cli.github.com/)
+   with `gh auth login` using an account with push access to `nateware/redis-objects`.
+3. Run `bundle exec rake release`. After Bundler pushes the tag and gem,
+   Rake publishes the tagged changelog section as a GitHub release.
+   Prerelease versions are marked as prereleases.
+
+If GitHub fails after the gem is published, run `bundle exec rake release:github`
+from the release checkout. This leaves existing releases unchanged and also
+works after a manual `gem push`. For a tag-only release, use
+`gem_push=no bundle exec rake release` to skip both publications.
+
 ## Author
 
 Copyright (c) 2009-2026 [Nate Wiger](http://nateware.com). All Rights Reserved.
