@@ -262,6 +262,36 @@ describe 'Connection tests' do
     end
   end
 
+  it "should read and remove sorted set members in the same transaction" do
+    key = 'spec/multi/range'
+    Redis::SortedSet.new(key).merge('a' => 1, 'b' => 2, 'c' => 3)
+    result = REDIS_HANDLE.multi do |tx|
+      set = Redis::SortedSet.new(key, tx)
+      set.range(0, 1)
+      set.rangebyscore(1, 2)
+      set.remrangebyscore(1, 2)
+      set.range(0, -1)
+    end
+    result.should == [%w[a b], %w[a b], 2, ['c']]
+  end
+
+  [:multi, :pipelined].each do |mode|
+    it "should deserialize sorted set ranges and scores after #{mode}" do
+      key = "spec/#{mode}/serialized"
+      set = Redis::SortedSet.new(key, :marshal => true)
+      set.add([1, 2], 1.5)
+      set.add(:b, 2)
+      result = REDIS_HANDLE.public_send(mode) do |queue|
+        queued = Redis::SortedSet.new(key, queue, :marshal => true)
+        queued.range(0, -1)
+        queued.revrange(0, 0, :withscores => true)
+        queued.rangebyscore(1, 2, :with_scores => true)
+        queued.revrangebyscore(2, 1, :offset => 1, :count => 1)
+      end
+      result.should == [[[1, 2], :b], [[:b, 2.0]], [[[1, 2], 1.5], [:b, 2.0]], [[1, 2]]]
+    end
+  end
+
   it "should support pipelined changes" do
     list = Redis::List.new('pipelined/list')
     key = Redis::HashKey.new('pipelined/hash')

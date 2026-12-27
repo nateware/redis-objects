@@ -90,20 +90,12 @@ class Redis
     # Return a range of values from +start_index+ to +end_index+.  Can also use
     # the familiar list[start,end] Ruby syntax. Redis: ZRANGE
     def range(start_index, end_index, options={})
-      if options[:withscores] || options[:with_scores]
-        redis.zrange(key, start_index, end_index, :with_scores => true).map{|v,s| [unmarshal(v), s] }
-      else
-        redis.zrange(key, start_index, end_index).map{|v| unmarshal(v) }
-      end
+      read_range(:zrange, start_index, end_index, options)
     end
 
     # Return a range of values from +start_index+ to +end_index+ in reverse order. Redis: ZREVRANGE
     def revrange(start_index, end_index, options={})
-      if options[:withscores] || options[:with_scores]
-        redis.zrevrange(key, start_index, end_index, :with_scores => true).map{|v,s| [unmarshal(v), s] }
-      else
-        redis.zrevrange(key, start_index, end_index).map{|v| unmarshal(v) }
-      end
+      read_range(:zrevrange, start_index, end_index, options)
     end
 
     # Return the all the elements in the sorted set at key with a score between min and max
@@ -112,12 +104,7 @@ class Redis
     #     :withscores     - if true, scores are returned as well
     # Redis: ZRANGEBYSCORE
     def rangebyscore(min, max, options={})
-      args = {}
-      args[:limit] = [options[:offset] || 0, options[:limit] || options[:count]] if
-                options[:offset] || options[:limit] || options[:count]
-      args[:with_scores] = true if options[:withscores] || options[:with_scores]
-
-      redis.zrangebyscore(key, min, max, **args).map{|v| unmarshal(v) }
+      read_range(:zrangebyscore, min, max, options)
     end
 
     # Returns all the elements in the sorted set at key with a score between max and min
@@ -128,12 +115,7 @@ class Redis
     #     :withscores     - if true, scores are returned as well
     # Redis: ZREVRANGEBYSCORE
     def revrangebyscore(max, min, options={})
-      args = {}
-      args[:limit] = [options[:offset] || 0, options[:limit] || options[:count]] if
-                options[:offset] || options[:limit] || options[:count]
-      args[:with_scores] = true if options[:withscores] || options[:with_scores]
-
-      redis.zrevrangebyscore(key, max, min, **args).map{|v| unmarshal(v) }
+      read_range(:zrevrangebyscore, max, min, options)
     end
 
     # Remove all elements in the sorted set at key with rank between start and end. Start and end are
@@ -309,6 +291,30 @@ class Redis
     end
 
     private
+
+    def read_range(command, first, last, opts)
+      args = {}
+      args[:with_scores] = true if opts[:withscores] || opts[:with_scores]
+      if [:zrangebyscore, :zrevrangebyscore].include?(command) && (opts[:offset] || opts[:limit] || opts[:count])
+        args[:limit] = [opts[:offset] || 0, opts[:limit] || opts[:count]]
+      end
+
+      connection = redis
+      return connection.public_send(command, key, first, last, **args) unless options[:marshal]
+
+      # A queued read returns a Future. Decode its reply only when Redis executes it.
+      if Redis::PipelinedConnection === connection
+        request = [command, key, first, last]
+        request << 'WITHSCORES' if args[:with_scores]
+        request.push('LIMIT', *args[:limit]) if args[:limit]
+        connection.call(*request) do |reply|
+          unmarshal(args[:with_scores] ? Redis::Commands::FloatifyPairs.call(reply) : reply)
+        end
+      else
+        unmarshal(connection.public_send(command, key, first, last, **args))
+      end
+    end
+
     def key_from_object(set)
       set.is_a?(Redis::SortedSet) ? set.key : set
     end
