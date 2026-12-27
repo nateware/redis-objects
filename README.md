@@ -697,9 +697,9 @@ value :value_with_expiration, :expiration => 1.hour
 value :value_with_expireat, :expireat => lambda { Time.now + 1.hour }
 ```
 
-Use a fixed `:expireat` timestamp for a shared deadline, such as a campaign ending at midnight or a contest closing at noon.
+:warning: A static `:expireat => Time.now + 1.hour` sets the deadline at class load time, not when each value is set (hence the lambda). For one hour from each write, use `:expiration => 1.hour`.
 
-:warning: A static `:expireat => Time.now + 1.hour` sets the deadline at class load time. For one hour from each write, use `:expiration => 1.hour`.
+That said, a fixed `:expireat` timestamp can be useful for a shared deadline, such as a campaign ending at midnight or a contest closing at noon.
 
 ## Custom serialization
 
