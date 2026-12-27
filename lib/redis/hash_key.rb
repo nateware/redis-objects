@@ -135,8 +135,7 @@ class Redis
     # Increment value by integer at field. Redis: HINCRBY
     def incrby(field, by=1)
       allow_expiration do
-        ret = redis.hincrby(key, field, by)
-        ret.to_i
+        redis.hincrby(key, field, by)
       end
     end
     alias_method :incr, :incrby
@@ -150,8 +149,7 @@ class Redis
     # Increment value by float at field. Redis: HINCRBYFLOAT
     def incrbyfloat(field, by=1.0)
       allow_expiration do
-        ret = redis.hincrbyfloat(key, field, by)
-        ret.to_f
+        redis.hincrbyfloat(key, field, by)
       end
     end
 

@@ -244,6 +244,24 @@ describe 'Connection tests' do
     # Redis.current = @redis_handle
   end
 
+  [:multi, :pipelined].each do |mode|
+    it "should defer counter and hash increments in #{mode}" do
+      results = REDIS_HANDLE.public_send(mode) do |queue|
+        counter = Redis::Counter.new("spec/#{mode}/counter", queue)
+        hash = Redis::HashKey.new("spec/#{mode}/hash", queue)
+        counter.increment(3)
+        counter.decrement
+        counter.incrbyfloat(0.75)
+        counter.decrbyfloat(0.25)
+        hash.incr("n", 4)
+        hash.decr("n")
+        hash.incrbyfloat("f", 1.25)
+        hash.decrbyfloat("f", 0.5)
+      end
+      results.should == [3, 2, 2.75, 2.5, 4, 3, 1.25, 0.75]
+    end
+  end
+
   it "should support pipelined changes" do
     list = Redis::List.new('pipelined/list')
     key = Redis::HashKey.new('pipelined/hash')

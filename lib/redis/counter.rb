@@ -67,7 +67,7 @@ class Redis
     # method is aliased as incr() for brevity.
     def increment(by=1, &block)
       allow_expiration do
-        val = redis.incrby(key, by).to_i
+        val = redis.incrby(key, by)
         block_given? ? rewindable_block(:decrement, by, val, &block) : val
       end
     end
@@ -81,7 +81,7 @@ class Redis
     # method is aliased as decr() for brevity.
     def decrement(by=1, &block)
       allow_expiration do
-        val = redis.decrby(key, by).to_i
+        val = redis.decrby(key, by)
         block_given? ? rewindable_block(:increment, by, val, &block) : val
       end
     end
@@ -92,7 +92,7 @@ class Redis
     # Redis uses separate API's to interact with integers vs floats.
     def incrbyfloat(by=1.0, &block)
       allow_expiration do
-        val = redis.incrbyfloat(key, by).to_f
+        val = redis.incrbyfloat(key, by)
         block_given? ? rewindable_block(:decrbyfloat, by, val, &block) : val
       end
     end
@@ -101,7 +101,7 @@ class Redis
     # Redis uses separate API's to interact with integers vs floats.
     def decrbyfloat(by=1.0, &block)
       allow_expiration do
-        val = redis.incrbyfloat(key, -by).to_f
+        val = redis.incrbyfloat(key, -by)
         block_given? ? rewindable_block(:incrbyfloat, by, val, &block) : val
       end
     end
