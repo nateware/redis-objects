@@ -544,6 +544,20 @@ a Hash and an Array. You assign like a Hash, but retrieve like an Array:
 @sorted_set.incr('Jeff', 4)
 ```
 
+To read and remove members atomically, pass the connection yielded by
+`multi` to the object. Use the returned results after the block finishes.
+
+```ruby
+members, removed = Redis::Objects.redis.multi do |tx|
+  posts = Redis::SortedSet.new('number_of_posts', tx)
+  posts.rangebyscore(0, 10)
+  posts.remrangebyscore(0, 10)
+end
+```
+
+The same connection pattern works with `pipelined` and with counter and
+hash increments. Commands on the original connection run outside the queue.
+
 The other Redis Sorted Set commands are supported as well; see [Sorted Sets API](http://redis.io/commands#sorted_set).
 
 <a name="atomicity"></a>
