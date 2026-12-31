@@ -205,7 +205,7 @@ class Team < ActiveRecord::Base
 end
 ```
 
-Familiar Ruby array operations Just Work™:
+Use familiar Ruby array methods on a list.
 
 ```ruby
 @team = Team.find_by_name('New York Yankees')
@@ -306,6 +306,31 @@ Note that calling `new` does not imply it's actually a "new" value - it just
 creates a mapping between that Ruby object and the corresponding Redis data
 structure, which may already exist on the `redis-server`.
 
+## Where Redis behavior differs from Ruby
+
+Lists follow Redis command order. Starting with an empty queue, `unshift`
+prepends each argument in turn (`LPUSH`), and `pop(n)` returns items in the
+order they leave the tail (`RPOP`). Together they give you a FIFO queue.
+
+```ruby
+queue = Redis::List.new('jobs')
+queue.unshift('a', 'b', 'c')  # => 3
+queue.values                  # => ['c', 'b', 'a']
+queue.pop(2)                  # => ['a', 'b']
+queue.pop                     # => 'c'
+queue.pop(2)                  # => nil
+```
+
+| Operation | Redis::Objects behavior |
+| --- | --- |
+| List `pop(n)` or `shift(n)` on an empty list | Returns `nil`. Ruby returns `[]`. |
+| List `push` or `unshift` | Returns the length before any `:maxlength` trim. Pass at least one item. |
+| List `insert` or indexed assignment | Insert relative to a pivot value. Assignment requires an existing index. |
+| List, set or hash `delete` | Returns the number of items removed. |
+| Set `add` or hash `store` | Returns the number of new members or fields added. |
+| Hash `fetch` without a default or block | Returns `nil` for a missing field, like `HGET`. |
+| Set `^` | A legacy alias for `-` (`SDIFF`). Ruby's `Set#^` computes symmetric difference. |
+
 ## Counters
 
 The `counter_name` is the key stored in Redis.
@@ -391,7 +416,7 @@ puts @unmarshaled_value.value
 
 ## Lists
 
-Lists work just like Ruby arrays:
+Lists support familiar array operations with [Redis ordering and return values](#where-redis-behavior-differs-from-ruby).
 
 ```ruby
 @list = Redis::List.new('list_name')

@@ -263,6 +263,22 @@ describe Redis::List do
       @list.clear
     end
 
+    it "should preserve FIFO order across LPUSH and partial RPOP batches" do
+      @list.unshift('a', 'b', 'c').should == 3
+      @list.values.should == ['c', 'b', 'a']
+      @list.pop(2).should == ['a', 'b']
+      @list.pop.should == 'c'
+      @list.pop(2).should.be.nil
+      @list.shift(2).should.be.nil
+    end
+
+    it "should count list members with and without a filter" do
+      @list.push('a', 'b', 'a')
+      @list.count.should == 3
+      @list.count('a').should == 2
+      @list.count { |member| member == 'b' }.should == 1
+    end
+
     it "should handle lists of simple values" do
       @list.should.be.empty
       @list << 'a'
@@ -942,6 +958,11 @@ describe Redis::HashKey do
       @hash.clear
     end
 
+    it "should fetch a stored nil without running the fallback block" do
+      @hash['created_at'] = nil
+      @hash.fetch('created_at') { raise 'unexpected fallback' }.should.be.nil
+    end
+
     it "should marshal specified keys" do
       time = Time.now
       @hash['created_at'] = time
@@ -1152,6 +1173,29 @@ describe Redis::HashKey do
     lambda { @hash.fill([]) }.should.raise(ArgumentError)
   end
 
+  it "should preserve false when fetching a stored value" do
+    @hash.options[:marshal] = true
+    @hash['enabled'] = false
+    @hash.fetch('enabled', true).should == false
+    @hash.fetch('enabled') { true }.should == false
+  end
+
+  it "should accept false as a fetch default" do
+    @hash.fetch('missing', false).should == false
+  end
+
+  it "should return false for a nonempty hash" do
+    @hash['a'] = 'one'
+    @hash.empty?.should == false
+  end
+
+  it "should count matching field and value pairs" do
+    @hash.bulk_set('a' => 'one', 'b' => 'two')
+    @hash.count.should == 2
+    @hash.count { |k, v| k == 'b' && v == 'two' }.should == 1
+    @hash.count(['a', 'one']).should == 1
+  end
+
   it "should fetch default values" do
     @hash['abc'] = "123"
 
@@ -1289,6 +1333,28 @@ describe Redis::Set do
     @set << nil
     @set.include?("").should.be.true
     @set.sort.should == ['','a','b']
+  end
+
+  it "should preserve nil as a marshaled set member" do
+    @set.options[:marshal] = true
+    @set.add(nil)
+    @set.members.should == [nil]
+    @set.member?(nil).should == true
+    @set.add('')
+    @set.size.should == 2
+  end
+
+  it "should treat a marshaled empty array as a single member" do
+    @set.options[:marshal] = true
+    @set.add([])
+    @set.members.should == [[]]
+  end
+
+  it "should count matching set members" do
+    @set.merge('a', 'b')
+    @set.count.should == 2
+    @set.count { |member| member == 'a' }.should == 1
+    @set.count('missing').should == 0
   end
 
   it "should handle empty array adds" do
@@ -1469,6 +1535,20 @@ describe Redis::SortedSet do
     @set_3.clear
     @set_4.clear
     @set_5.clear
+  end
+
+  it "should return the full score after increments and decrements" do
+    @set.increment('a', 1.75).should == 1.75
+    @set.decrement('a', 2).should == -0.25
+    @set.score('a').should == -0.25
+  end
+
+  it "should count matching sorted set members" do
+    @set.add('a', 1)
+    @set.add('b', 2)
+    @set.count.should == 2
+    @set.count { |member| member == 'b' }.should == 1
+    @set.count('a').should == 1
   end
 
   it "should handle sorted sets of simple values" do
