@@ -1410,6 +1410,15 @@ describe Redis::Set do
     @set_2.should == ['X']
   end
 
+  it "should support moving marshaled members between sets" do
+    set_1 = Redis::Set.new('spec/set', :marshal => true)
+    set_2 = Redis::Set.new('spec/set2', :marshal => true)
+    set_1 << {:name => 'Nate'} << {:name => 'Peter'}
+    set_1.move({:name => 'Nate'}, set_2).should == true
+    set_1.members.should == [{:name => 'Peter'}]
+    set_2.members.should == [{:name => 'Nate'}]
+  end
+
   it "should respond to #to_json" do
     @set_1 << 'a'
     JSON.parse(@set_1.to_json)['value'].should == ['a']

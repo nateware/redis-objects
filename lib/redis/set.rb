@@ -150,7 +150,7 @@ class Redis
     #
     # Redis: SMOVE
     def move(value, destination)
-      redis.smove(key, destination.is_a?(Redis::Set) ? destination.key : destination.to_s, value)
+      redis.smove(key, destination.is_a?(Redis::Set) ? destination.key : destination.to_s, marshal(value))
     end
 
     # The number of members in the set. Aliased as size or count. Redis: SCARD
