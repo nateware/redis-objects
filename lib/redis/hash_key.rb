@@ -20,7 +20,7 @@ class Redis
 
     # Redis: HGET
     def hget(field)
-      unmarshal redis.hget(key, field), options[:marshal_keys][field]
+      fetch(field)
     end
     alias_method :get, :hget
     alias_method :[],  :hget
@@ -39,13 +39,12 @@ class Redis
     end
 
     # Fetch a key in a way similar to Ruby's Hash#fetch
-    def fetch(field, *args, &block)
-      value = hget(field)
-      default = args[0]
+    def fetch(field, *args)
+      # Check the raw reply because a stored value can deserialize to nil.
+      raw = redis.hget(key, field)
+      return unmarshal(raw, options[:marshal_keys][field]) unless raw.nil?
 
-      return value if value || (!default && !block_given?)
-
-      block_given? ? block.call(field) : default
+      block_given? ? yield(field) : args.first
     end
 
     # Return all the keys of the hash. Redis: HKEYS
@@ -83,11 +82,10 @@ class Redis
       redis.hlen(key)
     end
     alias_method :length, :size
-    alias_method :count, :size
 
     # Returns true if dict is empty
     def empty?
-      true if size == 0
+      size == 0
     end
 
     # Set keys in bulk, takes a hash of field/values {'field1' => 'val1'}. Redis: HMSET

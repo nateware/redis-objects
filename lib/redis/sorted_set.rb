@@ -273,12 +273,11 @@ class Redis
       at(-1)
     end
 
-    # The number of members in the set. Aliased as size or count. Redis: ZCARD
+    # The number of members in the set. Redis: ZCARD
     def length
       redis.zcard(key)
     end
     alias_method :size, :length
-    alias_method :count, :length
 
     # The number of members within a range of scores. Redis: ZCOUNT
     def range_size(min, max)
@@ -325,7 +324,7 @@ class Redis
     end
 
     def zincrby(member, by)
-      redis.zincrby(key, by, marshal(member)).to_i
+      redis.zincrby(key, by, marshal(member))
     end
   end
 end
