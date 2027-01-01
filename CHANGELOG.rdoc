@@ -1,5 +1,21 @@
 = Changelog for Redis::Objects
 
+== 2.2.0 (31 Dec 2026)
+
+* Support count with a block or a matching value on sets, sorted sets and hashes. Filtered counts load the collection into Ruby. Plain count uses Redis cardinality commands, including LLEN for lists. [#282]
+
+* Return the full score from Redis::SortedSet increments and decrements. Results are now floats even when the score is a whole number. [#282]
+
+* Fix Redis::HashKey#fetch so stored false and nil values take precedence over defaults and blocks. A missing field now honors a false default. Redis::HashKey#empty? returns false for a nonempty hash. [#282]
+
+* Serialize members in Redis::Set#move so marshaled values can be moved between sets. [Vikash Agarwal, #281]
+
+* Preserve nil and empty arrays as distinct members when adding to a marshaled Redis::Set. [#282]
+
+* Raise ArgumentError consistently when Redis::Set#delete_if is called without a block, including on empty sets. [#283]
+
+* Document Redis list ordering, FIFO queues and return values that differ from Ruby collections. [#282]
+
 == 2.1.0 (27 Dec 2026)
 
 * Support redis-rb 6 while retaining compatibility with redis-rb 5. [Friso Modderman, #279]
