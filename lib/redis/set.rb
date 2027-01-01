@@ -15,8 +15,9 @@ class Redis
     # Redis: SADD
     def add(value)
       allow_expiration do
-        value = '' if value.nil?
-        redis.sadd(key, marshal(value)) if !Array(value).empty? # allow empty adds
+        member = marshal(value)
+        member = '' if member.nil?
+        redis.sadd(key, member) unless Array(member).empty?
       end
     end
 
@@ -153,12 +154,11 @@ class Redis
       redis.smove(key, destination.is_a?(Redis::Set) ? destination.key : destination.to_s, marshal(value))
     end
 
-    # The number of members in the set. Aliased as size or count. Redis: SCARD
+    # The number of members in the set. Redis: SCARD
     def length
       redis.scard(key)
     end
     alias_method :size, :length
-    alias_method :count, :length
 
     # Returns true if the set has no members. Redis: SCARD == 0
     def empty?

@@ -13,6 +13,12 @@ class Redis
       value.each(&block)
     end
 
+    # Only unfiltered counts can use Redis's constant-time length commands.
+    def count(*args)
+      return size if args.empty? && !block_given?
+      super
+    end
+
     def sort(options={})
       return super() if block_given?
       options[:order] = "asc alpha" if options.keys.count == 0  # compat with Ruby
