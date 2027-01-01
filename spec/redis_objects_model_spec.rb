@@ -283,6 +283,19 @@ describe Redis::Objects do
     @roster.basic.get.should == 0
   end
 
+  it "should yield the updated class counter and rewind on a block exception" do
+    before = Roster.get_counter(:available_slots, @roster.id)
+    seen = nil
+    should.raise(RuntimeError) do
+      Roster.increment_counter(:available_slots, @roster.id, 3) do |value|
+        seen = value
+        raise 'cancel increment'
+      end
+    end
+    seen.should == before + 3
+    Roster.get_counter(:available_slots, @roster.id).should == before
+  end
+
   it "should support class-level increment/decrement of counters" do
     Roster.get_counter(:available_slots, @roster.id).should == 10
     Roster.increment_counter(:available_slots, @roster.id).should == 11
@@ -900,6 +913,12 @@ describe Redis::Objects do
     @roster_2.outfielders << {:b => 2} << {:c => 3}
     (@roster_1.outfielders & @roster_2.outfielders).should == [{:b => 2}]
     #(@roster_1.outfielders | @roster_2.outfielders).members.should ==
+  end
+
+  it "should return the cached lock without executing an accessor block" do
+    lock = @roster.resort_lock { raise 'only lock.lock should yield' }
+    lock.equal?(@roster.resort_lock).should == true
+    lock.lock { :acquired }.should == :acquired
   end
 
   it "should provide a lock method that accepts a block" do

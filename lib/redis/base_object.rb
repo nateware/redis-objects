@@ -30,8 +30,8 @@ class Redis
       end
     end
 
-    def allow_expiration(&block)
-      result = block.call
+    def allow_expiration
+      result = yield
       set_expiration
       result
     end

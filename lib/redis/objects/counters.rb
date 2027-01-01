@@ -115,7 +115,7 @@ class Redis
         end
 
         # Implements increment/decrement blocks on a class level
-        def rewindable_block(rewind, name, id, by, value, &block) #:nodoc:
+        def rewindable_block(rewind, name, id, by, value) #:nodoc:
           # Unfortunately this is almost exactly duplicated from Redis::Counter
           raise ArgumentError, "Missing block to rewindable_block somehow" unless block_given?
           ret = nil

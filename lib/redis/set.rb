@@ -59,10 +59,11 @@ class Redis
     end
 
     # Delete if matches block
-    def delete_if(&block)
+    def delete_if
+      raise ArgumentError, "Missing block to Set#delete_if" unless block_given?
       res = false
       redis.smembers(key).each do |m|
-        if block.call(unmarshal(m))
+        if yield(unmarshal(m))
           res = redis.srem(key, m)
         end
       end
