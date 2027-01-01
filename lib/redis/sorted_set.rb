@@ -141,11 +141,11 @@ class Redis
     end
 
     # Delete element if it matches block
-    def delete_if(&block)
+    def delete_if
       raise ArgumentError, "Missing block to SortedSet#delete_if" unless block_given?
       res = false
       redis.zrange(key, 0, -1).each do |m|
-        if block.call(unmarshal(m))
+        if yield(unmarshal(m))
           res = redis.zrem(key, m)
         end
       end

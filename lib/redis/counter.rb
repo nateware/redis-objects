@@ -129,7 +129,7 @@ class Redis
     private
 
     # Implements atomic increment/decrement blocks
-    def rewindable_block(rewind, by, value, &block)
+    def rewindable_block(rewind, by, value)
       raise ArgumentError, "Missing block to rewindable_block somehow" unless block_given?
       ret = nil
       begin

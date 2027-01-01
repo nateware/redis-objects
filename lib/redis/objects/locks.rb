@@ -21,7 +21,7 @@ class Redis
           ivar_name = :"@#{lock_name}"
 
           mod = Module.new do
-            define_method(lock_name) do |&block|
+            define_method(lock_name) do
               instance_variable_get(ivar_name) or
                 instance_variable_set(ivar_name,
                   Redis::Lock.new(

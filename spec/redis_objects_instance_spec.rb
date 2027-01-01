@@ -544,6 +544,13 @@ describe Redis::Counter do
     @counter.reset
   end
 
+  it "should preserve a false block result and expire the updated counter" do
+    @counter.options[:expiration] = 60
+    @counter.increment(2) { |value| value == 0 }.should == false
+    @counter.value.should == 2
+    @counter.ttl.should > 0
+  end
+
   it "should support increment/decrement of counters" do
     @counter.key.should == 'spec/counter'
     @counter.incr(10)
@@ -1237,6 +1244,21 @@ describe Redis::Set do
     @set_3.clear
   end
 
+  it "should require a delete_if block even for an empty set" do
+    should.raise(ArgumentError) { @set.delete_if }
+    @set.add('keep')
+    should.raise(ArgumentError) { @set.delete_if }
+    @set.members.should == ['keep']
+  end
+
+  it "should yield decoded members and delete only matches" do
+    @set.options[:marshal] = true
+    @set << 1 << 2
+    @set.delete_if { |member| member.even? }
+    @set.members.should == [1]
+    @set.delete_if { false }.should == false
+  end
+
   it "should handle sets of simple values" do
     @set.should.be.empty
     @set << 'a'
@@ -1469,6 +1491,24 @@ describe Redis::SortedSet do
     @set_3.clear
     @set_4.clear
     @set_5.clear
+  end
+
+  it "should require a delete_if block even for an empty sorted set" do
+    should.raise(ArgumentError) { @set.delete_if }
+  end
+
+  it "should yield decoded members in score order and delete only matches" do
+    @set.options[:marshal] = true
+    @set.add(1, 20)
+    @set.add(2, 10)
+    seen = []
+    @set.delete_if do |member|
+      seen << member
+      member.even?
+    end
+    seen.should == [2, 1]
+    @set.members.should == [1]
+    @set.delete_if { false }.should == false
   end
 
   it "should handle sorted sets of simple values" do
