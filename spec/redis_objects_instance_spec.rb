@@ -997,6 +997,19 @@ describe Redis::HashKey do
       h['created_at'].class.should == Time
       h['updated_at'].class.should == String
     end
+
+    it "should unmarshal specified keys in values" do
+      time = Time.now
+      @hash.bulk_set({'created_at' => time, 'updated_at' => 11})
+
+      # Redis does not guarantee the order of hash fields.
+      @hash.values.sort_by(&:to_s).should == ['11', time]
+      @hash.vals.sort_by(&:to_s).should == ['11', time]
+
+      vals = []
+      @hash.each_value { |val| vals << val }
+      vals.sort_by(&:to_s).should == ['11', time]
+    end
   end
 
   before do
