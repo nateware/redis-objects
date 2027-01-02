@@ -52,8 +52,10 @@ class Redis
       redis.hkeys(key)
     end
 
-    # Return all the values of the hash. Redis: HVALS
+    # Return all the values of the hash. Redis: HVALS, or HGETALL with :marshal_keys
     def values
+      # HVALS omits the field names needed to look up :marshal_keys.
+      return all.values unless options[:marshal_keys].empty?
       redis.hvals(key).map{|v| unmarshal(v) }
     end
     alias_method :vals, :values
@@ -72,7 +74,7 @@ class Redis
       keys.each(&block)
     end
 
-    # Enumerate through all values. Redis: HVALS
+    # Enumerate through all values. Redis: HVALS, or HGETALL with :marshal_keys
     def each_value(&block)
       values.each(&block)
     end
